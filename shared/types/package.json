@@ -1,0 +1,22 @@
+{
+  "name": "@securecode/types",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types for SecureCode Academy",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "types",
+    "typescript",
+    "shared"
+  ],
+  "author": "SecureCode Academy",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

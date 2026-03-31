@@ -1,0 +1,298 @@
+// Content Service - Prisma Schema
+// This schema manages courses, modules, and learning content
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==================== ENUMS ====================
+
+enum Difficulty {
+  beginner
+  intermediate
+  advanced
+  expert
+}
+
+enum ContentType {
+  video
+  text
+  challenge
+  quiz
+  lab
+  assessment
+}
+
+enum EnrollmentStatus {
+  active
+  completed
+  dropped
+  paused
+}
+
+enum ModuleProgressStatus {
+  not_started
+  in_progress
+  completed
+}
+
+// ==================== MODELS ====================
+
+model Course {
+  id                String      @id @default(uuid())
+  title             String
+  slug              String      @unique
+  description       String      @db.Text
+  short_description String?
+  difficulty        Difficulty
+  technology_stack  String
+  estimated_hours   Int
+  thumbnail_url     String?
+  banner_url        String?
+
+  // Metadata
+  objectives        String[]    // Learning objectives
+  prerequisites     String[]    // Required prior knowledge
+  tags              String[]    // Tags for filtering/search
+
+  // Instructor info
+  instructor_id     String
+  instructor_name   String
+  instructor_bio    String?
+
+  // Stats
+  enrolled_count    Int         @default(0)
+  completed_count   Int         @default(0)
+  rating_average    Float       @default(0.0)
+  rating_count      Int         @default(0)
+
+  // Status
+  is_published      Boolean     @default(false)
+  is_featured       Boolean     @default(false)
+  published_at      DateTime?
+
+  // Timestamps
+  created_at        DateTime    @default(now())
+  updated_at        DateTime    @updatedAt
+
+  // Relations
+  modules           Module[]
+  enrollments       Enrollment[]
+  ratings           CourseRating[]
+  learning_paths    LearningPathCourse[]
+
+  @@index([difficulty])
+  @@index([technology_stack])
+  @@index([is_published])
+  @@index([is_featured])
+  @@index([slug])
+  @@map("courses")
+}
+
+model Module {
+  id               String      @id @default(uuid())
+  course_id        String
+  title            String
+  slug             String
+  description      String?     @db.Text
+  order_index      Int
+  content_type     ContentType
+  content_url      String?     // URL to video, PDF, or other content
+  duration_minutes Int
+
+  // Content details
+  video_duration   Int?        // Duration in seconds for videos
+  text_content     String?     @db.Text
+  external_url     String?     // Link to external resources
+
+  // Status
+  is_published     Boolean     @default(false)
+  is_optional      Boolean     @default(false)
+
+  // Timestamps
+  created_at       DateTime    @default(now())
+  updated_at       DateTime    @updatedAt
+
+  // Relations
+  course           Course      @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  progress         ModuleProgress[]
+
+  @@unique([course_id, slug])
+  @@index([course_id])
+  @@index([order_index])
+  @@map("modules")
+}
+
+model Enrollment {
+  id                String            @id @default(uuid())
+  user_id           String
+  course_id         String
+  status            EnrollmentStatus  @default(active)
+
+  // Progress tracking
+  progress_percent  Float             @default(0.0)
+  modules_completed Int               @default(0)
+  total_modules     Int
+  current_module_id String?
+
+  // Time tracking
+  time_spent_minutes Int              @default(0)
+  last_accessed_at  DateTime?
+  started_at        DateTime          @default(now())
+  completed_at      DateTime?
+
+  // Timestamps
+  created_at        DateTime          @default(now())
+  updated_at        DateTime          @updatedAt
+
+  // Relations
+  course            Course            @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  module_progress   ModuleProgress[]
+
+  @@unique([user_id, course_id])
+  @@index([user_id])
+  @@index([course_id])
+  @@index([status])
+  @@map("enrollments")
+}
+
+model ModuleProgress {
+  id              String                @id @default(uuid())
+  enrollment_id   String
+  module_id       String
+  status          ModuleProgressStatus  @default(not_started)
+
+  // Progress details
+  progress_percent Float                @default(0.0)
+  time_spent_minutes Int                @default(0)
+  attempts_count  Int                   @default(0)
+
+  // Completion details
+  score           Float?
+  passed          Boolean               @default(false)
+
+  // Timestamps
+  started_at      DateTime?
+  completed_at    DateTime?
+  last_accessed_at DateTime?
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
+
+  // Relations
+  enrollment      Enrollment            @relation(fields: [enrollment_id], references: [id], onDelete: Cascade)
+  module          Module                @relation(fields: [module_id], references: [id], onDelete: Cascade)
+
+  @@unique([enrollment_id, module_id])
+  @@index([enrollment_id])
+  @@index([module_id])
+  @@index([status])
+  @@map("module_progress")
+}
+
+model CourseRating {
+  id          String    @id @default(uuid())
+  course_id   String
+  user_id     String
+  rating      Int       // 1-5 stars
+  review      String?   @db.Text
+  is_featured Boolean   @default(false)
+
+  // Timestamps
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  // Relations
+  course      Course    @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([course_id, user_id])
+  @@index([course_id])
+  @@index([user_id])
+  @@index([rating])
+  @@map("course_ratings")
+}
+
+model LearningPath {
+  id                String      @id @default(uuid())
+  title             String
+  slug              String      @unique
+  description       String      @db.Text
+  short_description String?
+  thumbnail_url     String?
+
+  // Metadata
+  difficulty        Difficulty
+  estimated_hours   Int
+  technology_stack  String
+
+  // Stats
+  enrolled_count    Int         @default(0)
+  completed_count   Int         @default(0)
+
+  // Status
+  is_published      Boolean     @default(false)
+  is_featured       Boolean     @default(false)
+
+  // Timestamps
+  created_at        DateTime    @default(now())
+  updated_at        DateTime    @updatedAt
+
+  // Relations
+  courses           LearningPathCourse[]
+
+  @@index([slug])
+  @@index([difficulty])
+  @@index([is_published])
+  @@map("learning_paths")
+}
+
+model LearningPathCourse {
+  id               String        @id @default(uuid())
+  learning_path_id String
+  course_id        String
+  order_index      Int
+  is_optional      Boolean       @default(false)
+
+  // Timestamps
+  created_at       DateTime      @default(now())
+
+  // Relations
+  learning_path    LearningPath  @relation(fields: [learning_path_id], references: [id], onDelete: Cascade)
+  course           Course        @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@unique([learning_path_id, course_id])
+  @@index([learning_path_id])
+  @@index([course_id])
+  @@index([order_index])
+  @@map("learning_path_courses")
+}
+
+model ContentAsset {
+  id              String    @id @default(uuid())
+  filename        String
+  original_name   String
+  mime_type       String
+  size_bytes      Int
+  s3_key          String    @unique
+  s3_url          String
+
+  // Metadata
+  content_type    String    // video, image, document, etc.
+  duration        Int?      // For videos/audio in seconds
+  dimensions      String?   // For images: "1920x1080"
+
+  // Usage tracking
+  reference_count Int       @default(0)
+  last_accessed_at DateTime?
+
+  // Timestamps
+  uploaded_at     DateTime  @default(now())
+
+  @@index([content_type])
+  @@index([s3_key])
+  @@map("content_assets")
+}

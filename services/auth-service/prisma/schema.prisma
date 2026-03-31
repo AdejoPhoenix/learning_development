@@ -1,0 +1,150 @@
+// Prisma schema for Auth Service
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique @db.VarChar(255)
+  username         String    @unique @db.VarChar(100)
+  passwordHash     String?   @map("password_hash") @db.VarChar(255)
+  role             UserRole  @default(LEARNER)
+  organizationId   String?   @map("organization_id") @db.Uuid
+  emailVerified    Boolean   @default(false) @map("email_verified")
+  avatarUrl        String?   @map("avatar_url") @db.VarChar(500)
+
+  // Profile information
+  firstName        String?   @map("first_name") @db.VarChar(100)
+  lastName         String?   @map("last_name") @db.VarChar(100)
+  bio              String?   @db.Text
+  location         String?   @db.VarChar(100)
+  website          String?   @db.VarChar(255)
+  githubUsername   String?   @map("github_username") @db.VarChar(100)
+  twitterUsername  String?   @map("twitter_username") @db.VarChar(100)
+  linkedinUrl      String?   @map("linkedin_url") @db.VarChar(255)
+
+  // Timestamps
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
+  lastLogin        DateTime? @map("last_login") @db.Timestamp(6)
+
+  // Relations
+  sessions         Session[]
+  oauthProviders   OAuthProvider[]
+  refreshTokens    RefreshToken[]
+  passwordResets   PasswordReset[]
+
+  @@index([email])
+  @@index([username])
+  @@index([organizationId])
+  @@map("users")
+}
+
+// User roles enum
+enum UserRole {
+  ADMIN
+  INSTRUCTOR
+  LEARNER
+  TEAM_LEAD
+
+  @@map("user_role")
+}
+
+// Session model (for active sessions)
+model Session {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  token       String    @unique @db.VarChar(255)
+  ipAddress   String?   @map("ip_address") @db.VarChar(45)
+  userAgent   String?   @map("user_agent") @db.Text
+  expiresAt   DateTime  @map("expires_at") @db.Timestamp(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// OAuth provider model
+model OAuthProvider {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  provider          String    @db.VarChar(50) // google, github, microsoft, okta
+  providerUserId    String    @map("provider_user_id") @db.VarChar(255)
+  accessToken       String?   @map("access_token") @db.Text
+  refreshToken      String?   @map("refresh_token") @db.Text
+  tokenExpiresAt    DateTime? @map("token_expires_at") @db.Timestamp(6)
+  scope             String?   @db.Text
+  profileData       Json?     @map("profile_data")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  // Relations
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("oauth_providers")
+}
+
+// Refresh token model
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  token       String    @unique @db.VarChar(500)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamp(6)
+  isRevoked   Boolean   @default(false) @map("is_revoked")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamp(6)
+
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+// Password reset model
+model PasswordReset {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  token       String    @unique @db.VarChar(255)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamp(6)
+  used        Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  usedAt      DateTime? @map("used_at") @db.Timestamp(6)
+
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("password_resets")
+}
+
+// Email verification model
+model EmailVerification {
+  id          String    @id @default(uuid()) @db.Uuid
+  email       String    @db.VarChar(255)
+  token       String    @unique @db.VarChar(255)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamp(6)
+  verified    Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  verifiedAt  DateTime? @map("verified_at") @db.Timestamp(6)
+
+  @@index([email])
+  @@index([token])
+  @@map("email_verifications")
+}

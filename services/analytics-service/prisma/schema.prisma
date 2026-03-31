@@ -1,0 +1,372 @@
+// Analytics Service - Prisma Schema
+// This schema manages user analytics, metrics, and reporting data
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==================== ENUMS ====================
+
+enum EventType {
+  login
+  logout
+  page_view
+  challenge_started
+  challenge_completed
+  challenge_abandoned
+  course_enrolled
+  course_completed
+  module_completed
+  video_watched
+  hint_unlocked
+  badge_earned
+  achievement_unlocked
+  level_up
+}
+
+enum SessionStatus {
+  active
+  completed
+  abandoned
+  timeout
+}
+
+// ==================== MODELS ====================
+
+model UserActivity {
+  id              String    @id @default(uuid())
+  user_id         String
+
+  // Event details
+  event_type      EventType
+  event_category  String    // e.g., "challenge", "course", "gamification"
+  event_action    String?   // Additional action detail
+
+  // Associated resources
+  resource_type   String?   // "challenge", "course", "module", etc.
+  resource_id     String?
+
+  // Metadata
+  metadata        Json?     // Flexible data storage
+
+  // Session tracking
+  session_id      String?
+
+  // User agent & location
+  user_agent      String?
+  ip_address      String?
+
+  // Timing
+  duration_seconds Int?     // For timed events
+  timestamp       DateTime  @default(now())
+
+  @@index([user_id])
+  @@index([event_type])
+  @@index([timestamp])
+  @@index([session_id])
+  @@index([resource_type, resource_id])
+  @@map("user_activity")
+}
+
+model LearningSession {
+  id              String        @id @default(uuid())
+  user_id         String
+
+  // Session details
+  session_id      String        @unique
+  status          SessionStatus @default(active)
+
+  // Timing
+  started_at      DateTime      @default(now())
+  ended_at        DateTime?
+  duration_minutes Int          @default(0)
+
+  // Activity summary
+  pages_viewed    Int           @default(0)
+  challenges_attempted Int       @default(0)
+  challenges_completed Int       @default(0)
+  xp_earned       Int           @default(0)
+
+  // User agent
+  user_agent      String?
+  ip_address      String?
+
+  // Timestamps
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+
+  @@index([user_id])
+  @@index([session_id])
+  @@index([started_at])
+  @@index([status])
+  @@map("learning_sessions")
+}
+
+model UserMetrics {
+  id                        String   @id @default(uuid())
+  user_id                   String   @unique
+
+  // Engagement metrics
+  total_sessions            Int      @default(0)
+  total_time_minutes        Int      @default(0)
+  average_session_minutes   Float    @default(0.0)
+  last_active_at            DateTime?
+
+  // Challenge metrics
+  challenges_attempted      Int      @default(0)
+  challenges_completed      Int      @default(0)
+  challenge_success_rate    Float    @default(0.0)
+  average_challenge_time    Int      @default(0)
+
+  // Course metrics
+  courses_enrolled          Int      @default(0)
+  courses_completed         Int      @default(0)
+  modules_completed         Int      @default(0)
+  videos_watched            Int      @default(0)
+
+  // Performance metrics
+  total_xp_earned           Int      @default(0)
+  current_level             Int      @default(1)
+  badges_earned             Int      @default(0)
+  achievements_unlocked     Int      @default(0)
+
+  // Streak & consistency
+  current_streak_days       Int      @default(0)
+  longest_streak_days       Int      @default(0)
+  total_active_days         Int      @default(0)
+
+  // Learning velocity
+  xp_per_day                Float    @default(0.0)
+  challenges_per_week       Float    @default(0.0)
+
+  // Skill coverage
+  categories_mastered       String[] // Category IDs
+  skills_acquired           String[] // Skill tags
+
+  // Timestamps
+  created_at                DateTime @default(now())
+  updated_at                DateTime @updatedAt
+
+  @@index([user_id])
+  @@index([last_active_at])
+  @@map("user_metrics")
+}
+
+model DailyMetrics {
+  id                      String   @id @default(uuid())
+  date                    DateTime @db.Date
+
+  // Platform-wide metrics
+  daily_active_users      Int      @default(0)
+  new_users               Int      @default(0)
+  returning_users         Int      @default(0)
+
+  // Engagement
+  total_sessions          Int      @default(0)
+  total_time_minutes      Int      @default(0)
+  average_session_minutes Float    @default(0.0)
+
+  // Content consumption
+  challenges_started      Int      @default(0)
+  challenges_completed    Int      @default(0)
+  courses_enrolled        Int      @default(0)
+  videos_watched          Int      @default(0)
+
+  // Gamification
+  total_xp_earned         Int      @default(0)
+  badges_awarded          Int      @default(0)
+  achievements_unlocked   Int      @default(0)
+
+  // Timestamps
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  @@unique([date])
+  @@index([date])
+  @@map("daily_metrics")
+}
+
+model ChallengeMetrics {
+  id                      String   @id @default(uuid())
+  challenge_id            String   @unique
+
+  // Attempt metrics
+  total_attempts          Int      @default(0)
+  unique_users            Int      @default(0)
+  completions             Int      @default(0)
+
+  // Performance
+  completion_rate         Float    @default(0.0)
+  average_attempts        Float    @default(0.0)
+  average_time_minutes    Int      @default(0)
+
+  // Difficulty assessment
+  difficulty_rating       Float    @default(3.0)  // 1-5 scale
+  user_ratings_count      Int      @default(0)
+
+  // Help usage
+  hints_unlocked          Int      @default(0)
+  hints_per_completion    Float    @default(0.0)
+
+  // Time distribution
+  fastest_time_minutes    Int?
+  slowest_time_minutes    Int?
+  median_time_minutes     Int?
+
+  // Timestamps
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  @@index([challenge_id])
+  @@map("challenge_metrics")
+}
+
+model CourseMetrics {
+  id                      String   @id @default(uuid())
+  course_id               String   @unique
+
+  // Enrollment metrics
+  total_enrollments       Int      @default(0)
+  active_enrollments      Int      @default(0)
+  completions             Int      @default(0)
+
+  // Performance
+  completion_rate         Float    @default(0.0)
+  average_progress        Float    @default(0.0)
+  average_rating          Float    @default(0.0)
+  ratings_count           Int      @default(0)
+
+  // Time metrics
+  average_time_to_complete Int?    // In days
+  total_time_spent_minutes Int     @default(0)
+
+  // Engagement
+  dropout_rate            Float    @default(0.0)
+  average_modules_completed Float  @default(0.0)
+
+  // Timestamps
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  @@index([course_id])
+  @@map("course_metrics")
+}
+
+model CategoryMetrics {
+  id                      String   @id @default(uuid())
+  category_id             String   @unique
+  category_name           String
+
+  // User engagement
+  total_users             Int      @default(0)
+  active_users            Int      @default(0)
+
+  // Challenge metrics
+  total_challenges        Int      @default(0)
+  completed_challenges    Int      @default(0)
+  average_completion_rate Float    @default(0.0)
+
+  // Performance
+  average_score           Float    @default(0.0)
+  mastery_users           Int      @default(0)  // Users who completed all
+
+  // Difficulty
+  average_difficulty      Float    @default(3.0)
+
+  // Timestamps
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  @@index([category_id])
+  @@map("category_metrics")
+}
+
+model SkillMetrics {
+  id                      String   @id @default(uuid())
+  skill_tag               String   @unique
+
+  // Coverage
+  total_users             Int      @default(0)
+  proficient_users        Int      @default(0)
+
+  // Associated content
+  challenge_count         Int      @default(0)
+  course_count            Int      @default(0)
+
+  // Performance
+  average_mastery_level   Float    @default(0.0)
+  completion_rate         Float    @default(0.0)
+
+  // Timestamps
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  @@index([skill_tag])
+  @@map("skill_metrics")
+}
+
+model RetentionCohort {
+  id                      String   @id @default(uuid())
+  cohort_name             String   // e.g., "2024-01-W1"
+  cohort_start_date       DateTime @db.Date
+
+  // Cohort size
+  initial_users           Int
+
+  // Retention by day
+  day_1_retention         Float    @default(0.0)
+  day_7_retention         Float    @default(0.0)
+  day_14_retention        Float    @default(0.0)
+  day_30_retention        Float    @default(0.0)
+  day_60_retention        Float    @default(0.0)
+  day_90_retention        Float    @default(0.0)
+
+  // Engagement
+  average_sessions_per_user Float  @default(0.0)
+  average_xp_per_user     Float    @default(0.0)
+
+  // Timestamps
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  @@unique([cohort_name])
+  @@index([cohort_start_date])
+  @@map("retention_cohorts")
+}
+
+model Report {
+  id                String   @id @default(uuid())
+
+  // Report details
+  name              String
+  description       String?  @db.Text
+  report_type       String   // user_progress, platform_metrics, challenge_analytics, etc.
+
+  // Filters (JSON)
+  filters           Json?
+
+  // Generated data
+  data              Json     // Report data
+  summary           Json?    // Summary statistics
+
+  // Metadata
+  generated_by      String   // User ID
+  generated_at      DateTime @default(now())
+
+  // File export
+  file_url          String?  // S3 URL if exported
+  file_format       String?  // csv, pdf, json
+
+  // Timestamps
+  created_at        DateTime @default(now())
+
+  @@index([generated_by])
+  @@index([generated_at])
+  @@index([report_type])
+  @@map("reports")
+}

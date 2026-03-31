@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find . -type f -name \"*.md\" -exec wc -l {})",
+      "Read(//c/Users/AEDOH/revamp_sec/**)",
+      "Bash(ls -lh *.md)",
+      "Bash(git init:*)",
+      "Bash(chmod:*)",
+      "Bash(./scripts/test-api.sh)",
+      "Bash(docker ps:*)",
+      "Bash(curl -s http://localhost:4001/health)",
+      "Bash(npm run:*)",
+      "Bash(npm install:*)",
+      "Bash(npx prisma:*)",
+      "Bash(ls -la .env*)",
+      "Bash(cd:*)",
+      "Bash(docker-compose:*)",
+      "Bash(docker compose:*)",
+      "Bash(PROGRESS.md:*)",
+      "Bash(INTEGRATION.md:*)",
+      "Bash(bash update-to-sqlite.sh)",
+      "Bash(/c/Users/AEDOH/revamp_sec/services/auth-service/.env:*)",
+      "Bash(/c/Users/AEDOH/revamp_sec/services/content-service/.env:*)",
+      "Bash(/c/Users/AEDOH/revamp_sec/services/challenge-service/.env:*)",
+      "Bash(/c/Users/AEDOH/revamp_sec/services/gamification-service/.env:*)",
+      "Bash(/c/Users/AEDOH/revamp_sec/services/analytics-service/.env:*)",
+      "Bash(bash setup-sqlite.sh)",
+      "Bash(pkill -f \"node.*auth-service\")",
+      "Bash(pkill -f \"node.*content-service\")",
+      "Bash(pkill -f \"node.*challenge-service\")",
+      "Bash(pkill -f \"node.*gamification-service\")",
+      "Bash(pkill -f \"node.*analytics-service\")",
+      "Bash(bash fix-sqlite-schemas.sh)",
+      "Bash(bash convert-enums-to-strings.sh)",
+      "Bash(bash setup-all-sqlite.sh)",
+      "Bash(ls:*)",
+      "Bash(grep -i \"\\\\.md$\")",
+      "Bash(netstat -ano)",
+      "Bash(tasklist)",
+      "Bash(curl:*)"
+    ]
+  }
+}

@@ -1,0 +1,318 @@
+// Gamification Service - Prisma Schema
+// This schema manages XP, levels, badges, achievements, and leaderboards
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ==================== ENUMS ====================
+
+enum BadgeRarity {
+  common
+  uncommon
+  rare
+  epic
+  legendary
+}
+
+enum AchievementType {
+  count              // Count-based (e.g., complete N challenges)
+  streak             // Streak-based (e.g., 7-day streak)
+  performance        // Performance-based (e.g., top 10% time)
+  category_completion // Complete all in a category
+  skill_mastery      // Master a specific skill
+  social             // Social achievements (help others)
+  special            // Special events/seasonal
+}
+
+enum NotificationType {
+  level_up
+  badge_earned
+  achievement_unlocked
+  streak_milestone
+  leaderboard_rank
+  xp_bonus
+}
+
+enum LeaderboardPeriod {
+  daily
+  weekly
+  monthly
+  all_time
+}
+
+// ==================== MODELS ====================
+
+model UserProgress {
+  id                    String   @id @default(uuid())
+  user_id               String   @unique
+
+  // XP and Leveling
+  total_xp              Int      @default(0)
+  current_level         Int      @default(1)
+  xp_to_next_level      Int      @default(100)
+  level_title           String   @default("Script Kiddie")
+
+  // Challenge Stats
+  challenges_completed  Int      @default(0)
+  challenges_attempted  Int      @default(0)
+  total_points_earned   Int      @default(0)
+
+  // Streaks
+  current_streak_days   Int      @default(0)
+  longest_streak_days   Int      @default(0)
+  last_activity_date    DateTime?
+
+  // Timestamps
+  created_at            DateTime @default(now())
+  updated_at            DateTime @updatedAt
+
+  // Relations
+  xp_transactions       XPTransaction[]
+  user_badges           UserBadge[]
+  user_achievements     UserAchievement[]
+  notifications         Notification[]
+
+  @@index([user_id])
+  @@index([total_xp])
+  @@index([current_level])
+  @@index([last_activity_date])
+  @@map("user_progress")
+}
+
+model XPTransaction {
+  id              String       @id @default(uuid())
+  user_id         String
+  amount          Int          // Can be positive or negative
+
+  // Source tracking
+  source_type     String       // challenge_completed, streak_bonus, daily_login, etc.
+  source_id       String?      // Challenge ID, achievement ID, etc.
+  description     String
+
+  // Metadata
+  multiplier      Float        @default(1.0)
+  bonus_amount    Int          @default(0)
+
+  // Timestamps
+  created_at      DateTime     @default(now())
+
+  // Relations
+  user_progress   UserProgress @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([created_at])
+  @@index([source_type])
+  @@map("xp_transactions")
+}
+
+model Badge {
+  id              String       @id @default(uuid())
+  slug            String       @unique
+  name            String
+  description     String       @db.Text
+  icon            String       // Icon identifier or emoji
+  image_url       String?      // Optional badge image
+
+  // Badge Properties
+  rarity          BadgeRarity  @default(common)
+  points          Int          @default(0)  // XP awarded when earned
+
+  // Unlock Criteria (JSON)
+  criteria        Json         // Flexible criteria definition
+
+  // Stats
+  times_earned    Int          @default(0)
+
+  // Display
+  is_secret       Boolean      @default(false)  // Hidden until earned
+  display_order   Int          @default(0)
+
+  // Timestamps
+  created_at      DateTime     @default(now())
+  updated_at      DateTime     @updatedAt
+
+  // Relations
+  user_badges     UserBadge[]
+
+  @@index([rarity])
+  @@index([display_order])
+  @@map("badges")
+}
+
+model UserBadge {
+  id              String       @id @default(uuid())
+  user_id         String
+  badge_id        String
+
+  // Metadata
+  earned_at       DateTime     @default(now())
+  progress_data   Json?        // Store progress towards multi-step badges
+
+  // Relations
+  user_progress   UserProgress @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  badge           Badge        @relation(fields: [badge_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, badge_id])
+  @@index([user_id])
+  @@index([badge_id])
+  @@index([earned_at])
+  @@map("user_badges")
+}
+
+model Achievement {
+  id              String           @id @default(uuid())
+  slug            String           @unique
+  name            String
+  description     String           @db.Text
+  icon            String
+
+  // Achievement Properties
+  type            AchievementType
+  rarity          BadgeRarity      @default(common)
+  points          Int              @default(0)  // XP awarded
+
+  // Criteria (JSON for flexibility)
+  criteria        Json
+
+  // Requirements
+  required_level  Int?             // Minimum level required
+  prerequisite_ids String[]        // Must complete these achievements first
+
+  // Stats
+  times_completed Int              @default(0)
+  completion_rate Float            @default(0.0)  // Percentage of users who completed
+
+  // Display
+  is_secret       Boolean          @default(false)
+  category        String?          // Group achievements (e.g., "SQL Injection Master")
+  display_order   Int              @default(0)
+
+  // Timestamps
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
+
+  // Relations
+  user_achievements UserAchievement[]
+
+  @@index([type])
+  @@index([rarity])
+  @@index([category])
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id                    String       @id @default(uuid())
+  user_id               String
+  achievement_id        String
+
+  // Progress tracking
+  progress_percentage   Float        @default(0.0)
+  progress_current      Int          @default(0)
+  progress_target       Int
+  is_completed          Boolean      @default(false)
+
+  // Metadata
+  progress_data         Json?        // Detailed progress tracking
+  completed_at          DateTime?
+  started_at            DateTime     @default(now())
+
+  // Timestamps
+  created_at            DateTime     @default(now())
+  updated_at            DateTime     @updatedAt
+
+  // Relations
+  user_progress         UserProgress @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  achievement           Achievement  @relation(fields: [achievement_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, achievement_id])
+  @@index([user_id])
+  @@index([achievement_id])
+  @@index([is_completed])
+  @@map("user_achievements")
+}
+
+model Leaderboard {
+  id              String           @id @default(uuid())
+  period          LeaderboardPeriod
+  period_start    DateTime
+  period_end      DateTime?
+
+  user_id         String
+  username        String
+
+  // Score metrics
+  rank            Int
+  score           Int              // Could be XP, points, challenges completed, etc.
+
+  // Additional metrics
+  challenges_completed Int          @default(0)
+  total_xp        Int              @default(0)
+  streak_days     Int              @default(0)
+
+  // Timestamps
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
+
+  @@unique([period, period_start, user_id])
+  @@index([period])
+  @@index([period_start])
+  @@index([rank])
+  @@index([score])
+  @@map("leaderboards")
+}
+
+model Notification {
+  id              String           @id @default(uuid())
+  user_id         String
+
+  // Notification details
+  type            NotificationType
+  title           String
+  message         String           @db.Text
+
+  // Associated data
+  metadata        Json?            // Badge ID, achievement ID, etc.
+  action_url      String?          // Link to relevant page
+
+  // Status
+  is_read         Boolean          @default(false)
+  read_at         DateTime?
+
+  // Timestamps
+  created_at      DateTime         @default(now())
+
+  // Relations
+  user_progress   UserProgress     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([is_read])
+  @@index([created_at])
+  @@map("notifications")
+}
+
+model LevelDefinition {
+  id              String   @id @default(uuid())
+  level           Int      @unique
+  xp_required     Int      // Total XP needed to reach this level
+  xp_to_next      Int      // XP needed to reach next level
+  title           String   // Level title (e.g., "Script Kiddie")
+  description     String?  @db.Text
+
+  // Rewards
+  badge_id        String?  // Optional badge awarded at this level
+  unlocks         String[] // Features/content unlocked at this level
+
+  // Display
+  icon            String?
+  color           String?  // Hex color for UI
+
+  @@index([level])
+  @@index([xp_required])
+  @@map("level_definitions")
+}
